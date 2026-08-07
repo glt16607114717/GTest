@@ -1,0 +1,848 @@
+{
+  "name": "设备异常登记表-测试套件",
+  "adapter": "rmp",
+  "env": "dev",
+  "adapter_config": {
+    "partition": "a",
+    "account": "test-admin-8",
+    "env": "dev"
+  },
+  "fail_fast": false,
+  "skip_on_fail": false,
+  "acceptance_criteria": [
+    {"id": "C-001", "description": "列表页展示数据，每页默认20条"},
+    {"id": "C-002", "description": "列表页列头筛选支持料号/设备名称/不良类型/信息来源/是否再发/时间范围"},
+    {"id": "C-003", "description": "详情页字段分组展示（基本信息+品质判定信息）"},
+    {"id": "C-004", "description": "详情页不良附件以文件列表平铺展示"},
+    {"id": "C-005", "description": "详情页修改历史右侧抽屉展示"},
+    {"id": "C-006", "description": "详情页右上角修改按钮+异常判定按钮"},
+    {"id": "C-007", "description": "点击修改→切换Edit组件，品质判定三字段只读，保存请求save-normal"},
+    {"id": "C-008", "description": "点击异常判定→切换Edit组件，品质判定三字段可编辑，保存请求save-judge"},
+    {"id": "C-009", "description": "编辑页产品料号远程搜索下拉分页选择器"},
+    {"id": "C-010", "description": "编辑页设备名称只读显示框，选料号后自动带出"},
+    {"id": "C-011", "description": "编辑保存成功后跳回列表页并刷新数据"},
+    {"id": "C-012", "description": "新增保存成功后跳回列表页并刷新数据"},
+    {"id": "C-013", "description": "删除按钮弹二次确认，软删除（is_delete=1）"},
+    {"id": "C-014", "description": "导入只处理标准格式Excel，不做料号反向匹配"},
+    {"id": "C-015", "description": "导入一票否决制：任何一条有问题整个文件不写入"},
+    {"id": "C-016", "description": "导出功能导出当前筛选条件下数据，字段名和枚举值翻译为中文"},
+    {"id": "C-017", "description": "修改历史变更摘要式展示，字段名中文、枚举值中文"},
+    {"id": "C-018", "description": "修改历史包含创建留痕和编辑留痕"},
+    {"id": "C-019", "description": "修改历史表为设备异常登记专用表"},
+    {"id": "C-020", "description": "修改历史通过专用Repository写入"},
+    {"id": "C-021", "description": "料号远程搜索复用通用接口material-select"},
+    {"id": "C-022", "description": "迁移文件名含时分秒时间戳，一个迁移建两个表"},
+    {"id": "C-023", "description": "r_rbac_permission_group新增按钮权限"},
+    {"id": "C-024", "description": "列表为空时显示引导插画+新增按钮"},
+    {"id": "C-025", "description": "按钮金黄色#F9B707圆角风格"},
+    {"id": "C-026", "description": "不良数量前端最小值0禁止负数，后端二次校验拦截"},
+    {"id": "C-027", "description": "是否再发字段默认值否(2)，枚举值1=是2=否，禁止零值"},
+    {"id": "C-028", "description": "不良附件上传支持5类格式"},
+    {"id": "C-029", "description": "导入时数量为负数或非数字自动修正为0"},
+    {"id": "C-030", "description": "导入时是否再发缺失默认填否(2)"}
+  ],
+  "cases": [
+    {
+      "id": "T-01",
+      "name": "列表查询-正常分页",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true},
+          "$.data.total": {"type": "int"},
+          "$.data.page": {"eq": 1},
+          "$.data.page_rows": {"eq": 20}
+        }
+      },
+      "coverage": ["C-001"]
+    },
+    {
+      "id": "T-02",
+      "name": "列表查询-筛选产品料号(number)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "number": "NC"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-002"]
+    },
+    {
+      "id": "T-03",
+      "name": "列表查询-筛选设备名称(name)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "name": "机器人"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-002"]
+    },
+    {
+      "id": "T-04",
+      "name": "列表查询-筛选不良类型(defect_type=1机械)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "defect_type": 1},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-002"]
+    },
+    {
+      "id": "T-05",
+      "name": "列表查询-筛选是否再发(is_recurring=1是)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "is_recurring": 1},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-002"]
+    },
+    {
+      "id": "T-06",
+      "name": "列表查询-时间范围筛选(start_time+end_time)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "start_time": "2026-01-01", "end_time": "2026-12-31"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-002"]
+    },
+    {
+      "id": "T-07",
+      "name": "列表查询-文本模糊搜索(info_source)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "info_source": "品质"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-002"]
+    },
+    {
+      "id": "T-08",
+      "name": "列表查询-文本模糊搜索(defect_desc)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "defect_desc": "接口"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-002"]
+    },
+    {
+      "id": "T-09",
+      "name": "列表查询-排序验证(feedback_time降序)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "order": "feedback_time_desc"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true},
+          "$.data.list[*].feedback_time": {"sorted_desc": "feedback_time"}
+        }
+      },
+      "coverage": ["C-002"]
+    },
+    {
+      "id": "T-10",
+      "name": "列表查询-空结果场景",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 20, "number": "ZZZZZ_NOT_EXIST_99999"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"is_empty": true},
+          "$.data.total": {"eq": 0}
+        }
+      },
+      "coverage": ["C-001"]
+    },
+    {
+      "id": "T-11",
+      "name": "列表查询-分页边界(page=0容错)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 0, "page_rows": 20},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-001"]
+    },
+    {
+      "id": "T-12",
+      "name": "列表查询-超大数据量验证(page_rows=100)",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 100},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"length_lte": 100}
+        }
+      },
+      "coverage": ["C-001"]
+    },
+    {
+      "id": "T-13",
+      "name": "列表查询-DB断言验证表存在且有正确结构",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 1},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "r_abnormal_device_record表存在且is_recurring无零值",
+          "query": "SELECT COUNT(*) as cnt FROM r_abnormal_device_record WHERE is_delete=0 AND is_recurring=0",
+          "assert": {
+            "rowcount": {"gte": 1},
+            "fields": {"cnt": {"eq": 0}}
+          }
+        }
+      ],
+      "coverage": ["C-027"]
+    },
+    {
+      "id": "T-14",
+      "name": "新增记录-save-normal正向场景",
+      "url": "/api/admin/abnormalDeviceRecord/save-normal",
+      "method": "POST",
+      "params": {
+        "feedback_time": "2026-08-05 14:00",
+        "material_id": 1,
+        "defect_qty": 3,
+        "info_source": "品质反馈",
+        "defect_type": 1,
+        "is_recurring": 2,
+        "feedback_dept": "测试人员",
+        "defect_desc": "USB接口安装太靠上，有一个接口无法使用",
+        "temp_solution": "使用备用USB接口",
+        "remark": "GTest自动化测试创建"
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.id": {"type": "int"}
+        }
+      },
+      "extract": {
+        "record_id": "$.data.id"
+      },
+      "db_assert": [
+        {
+          "name": "新增记录写入数据库",
+          "query": "SELECT id, feedback_time, defect_qty, defect_type, is_recurring, defect_desc FROM r_abnormal_device_record WHERE id=${record_id} AND is_delete=0",
+          "assert": {
+            "rowcount": {"eq": 1},
+            "fields": {
+              "defect_qty": {"eq": 3},
+              "defect_type": {"eq": 1},
+              "is_recurring": {"eq": 2}
+            }
+          }
+        }
+      ],
+      "coverage": ["C-012", "C-027"]
+    },
+    {
+      "id": "T-15",
+      "name": "新增记录-缺必填字段(defect_desc为空)",
+      "url": "/api/admin/abnormalDeviceRecord/save-normal",
+      "method": "POST",
+      "params": {
+        "feedback_time": "2026-08-05 14:00",
+        "material_id": 1,
+        "defect_qty": 1,
+        "info_source": "品质反馈",
+        "defect_type": 1,
+        "is_recurring": 2,
+        "feedback_dept": "测试人员",
+        "defect_desc": ""
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"ne": 200}
+        }
+      },
+      "tags": ["negative"],
+      "coverage": ["C-012"]
+    },
+    {
+      "id": "T-16",
+      "name": "新增记录-不良数量为负数(后端拦截)",
+      "url": "/api/admin/abnormalDeviceRecord/save-normal",
+      "method": "POST",
+      "params": {
+        "feedback_time": "2026-08-05 14:00",
+        "material_id": 1,
+        "defect_qty": -5,
+        "info_source": "品质反馈",
+        "defect_type": 1,
+        "is_recurring": 2,
+        "feedback_dept": "测试人员",
+        "defect_desc": "负数测试"
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"ne": 200}
+        }
+      },
+      "tags": ["negative"],
+      "coverage": ["C-026"]
+    },
+    {
+      "id": "T-17",
+      "name": "新增记录-is_recurring传0(禁止零值)",
+      "url": "/api/admin/abnormalDeviceRecord/save-normal",
+      "method": "POST",
+      "params": {
+        "feedback_time": "2026-08-05 14:00",
+        "material_id": 1,
+        "defect_qty": 1,
+        "info_source": "品质反馈",
+        "defect_type": 1,
+        "is_recurring": 0,
+        "feedback_dept": "测试人员",
+        "defect_desc": "零值测试"
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"ne": 200}
+        }
+      },
+      "tags": ["negative"],
+      "coverage": ["C-027"]
+    },
+    {
+      "id": "T-18",
+      "name": "新增记录-save-normal字段白名单(responsibility应被忽略)",
+      "url": "/api/admin/abnormalDeviceRecord/save-normal",
+      "method": "POST",
+      "params": {
+        "feedback_time": "2026-08-05 15:00",
+        "material_id": 1,
+        "defect_qty": 2,
+        "info_source": "维修记录",
+        "defect_type": 2,
+        "is_recurring": 1,
+        "feedback_dept": "测试员B",
+        "defect_desc": "白名单测试-责任判定应被忽略",
+        "responsibility": "不应该被保存的值",
+        "defect_cause": "不应该被保存的值",
+        "improvement": "不应该被保存的值"
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.id": {"type": "int"}
+        }
+      },
+      "extract": {
+        "whitelist_record_id": "$.data.id"
+      },
+      "db_assert": [
+        {
+          "name": "save-normal白名单验证：responsibility/defect_cause/improvement应为空",
+          "query": "SELECT responsibility, defect_cause, improvement FROM r_abnormal_device_record WHERE id=${whitelist_record_id}",
+          "assert": {
+            "rowcount": {"eq": 1},
+            "fields": {
+              "responsibility": {"eq": ""},
+              "defect_cause": {"eq": ""},
+              "improvement": {"eq": ""}
+            }
+          }
+        }
+      ],
+      "coverage": ["C-007", "C-012"]
+    },
+    {
+      "id": "T-19",
+      "name": "详情查询-正常查询(依赖T-14的record_id)",
+      "url": "/api/admin/abnormalDeviceRecord/detail",
+      "method": "GET",
+      "params": {"id": "${record_id}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.id": {"eq": "${record_id}"},
+          "$.data.feedback_time": {"exists": true},
+          "$.data.material_id": {"exists": true},
+          "$.data.edit_history": {"exists": true}
+        }
+      },
+      "depends_on": ["T-14"],
+      "coverage": ["C-003", "C-018"]
+    },
+    {
+      "id": "T-20",
+      "name": "详情查询-不存在的ID",
+      "url": "/api/admin/abnormalDeviceRecord/detail",
+      "method": "GET",
+      "params": {"id": 999999999},
+      "assert": {
+        "status": 500
+      },
+      "tags": ["negative"],
+      "coverage": ["C-003"]
+    },
+    {
+      "id": "T-21",
+      "name": "普通修改-save-normal(修改不良数量+临时处理方案)",
+      "url": "/api/admin/abnormalDeviceRecord/save-normal",
+      "method": "POST",
+      "params": {
+        "id": "${record_id}",
+        "defect_qty": 8,
+        "temp_solution": "更换USB接口模块"
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["T-14"],
+      "db_assert": [
+        {
+          "name": "验证修改后defect_qty=8",
+          "query": "SELECT defect_qty, temp_solution FROM r_abnormal_device_record WHERE id=${record_id} AND is_delete=0",
+          "assert": {
+            "rowcount": {"eq": 1},
+            "fields": {
+              "defect_qty": {"eq": 8},
+              "temp_solution": {"eq": "更换USB接口模块"}
+            }
+          }
+        }
+      ],
+      "coverage": ["C-007", "C-017", "C-018", "C-020"]
+    },
+    {
+      "id": "T-22",
+      "name": "修改历史留痕验证-变更摘要式记录",
+      "url": "/api/admin/abnormalDeviceRecord/detail",
+      "method": "GET",
+      "params": {"id": "${record_id}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.edit_history": {"exists": true},
+          "$.data.edit_history[0].field_name": {"not_empty": true}
+        }
+      },
+      "depends_on": ["T-21"],
+      "coverage": ["C-017", "C-018"]
+    },
+    {
+      "id": "T-23",
+      "name": "异常判定-save-judge(填写责任判定+不良原因+改善确认)",
+      "url": "/api/admin/abnormalDeviceRecord/save-judge",
+      "method": "POST",
+      "params": {
+        "id": "${record_id}",
+        "responsibility": "研发设计",
+        "defect_cause": "设计时未考虑接口间距",
+        "improvement": "ECN已变更，新批次已修复"
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["T-14"],
+      "db_assert": [
+        {
+          "name": "验证品质三字段已写入",
+          "query": "SELECT responsibility, defect_cause, improvement FROM r_abnormal_device_record WHERE id=${record_id} AND is_delete=0",
+          "assert": {
+            "rowcount": {"eq": 1},
+            "fields": {
+              "responsibility": {"eq": "研发设计"},
+              "defect_cause": {"eq": "设计时未考虑接口间距"},
+              "improvement": {"eq": "ECN已变更，新批次已修复"}
+            }
+          }
+        }
+      ],
+      "coverage": ["C-008", "C-017", "C-018", "C-020"]
+    },
+    {
+      "id": "T-24",
+      "name": "save-judge字段白名单验证(quality字段外不应被修改)",
+      "url": "/api/admin/abnormalDeviceRecord/save-judge",
+      "method": "POST",
+      "params": {
+        "id": "${record_id}",
+        "responsibility": "品质部门-更新",
+        "defect_qty": 999,
+        "info_source": "不应被修改的值"
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["T-14"],
+      "db_assert": [
+        {
+          "name": "save-judge白名单：defect_qty/info_source应不变",
+          "query": "SELECT defect_qty, info_source FROM r_abnormal_device_record WHERE id=${record_id} AND is_delete=0",
+          "assert": {
+            "rowcount": {"eq": 1},
+            "fields": {
+              "defect_qty": {"ne": 999},
+              "info_source": {"ne": "不应被修改的值"}
+            }
+          }
+        }
+      ],
+      "coverage": ["C-008"]
+    },
+    {
+      "id": "T-25",
+      "name": "软删除-正常删除",
+      "url": "/api/admin/abnormalDeviceRecord/delete",
+      "method": "POST",
+      "params": {"id": "${record_id}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["T-14"],
+      "db_assert": [
+        {
+          "name": "删除后is_delete=1",
+          "query": "SELECT is_delete FROM r_abnormal_device_record WHERE id=${record_id}",
+          "assert": {
+            "rowcount": {"eq": 1},
+            "fields": {
+              "is_delete": {"eq": 1}
+            }
+          }
+        }
+      ],
+      "coverage": ["C-013"]
+    },
+    {
+      "id": "T-26",
+      "name": "软删除-删除不存在记录",
+      "url": "/api/admin/abnormalDeviceRecord/delete",
+      "method": "POST",
+      "params": {"id": 999999999},
+      "assert": {
+        "status": 500
+      },
+      "tags": ["negative"],
+      "coverage": ["C-013"]
+    },
+    {
+      "id": "T-27",
+      "name": "列表查询-删除后软删除记录不应出现",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 100},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list[*].id": {"not_contains": "${record_id}"}
+        }
+      },
+      "depends_on": ["T-25"],
+      "coverage": ["C-013"]
+    },
+    {
+      "id": "T-28",
+      "name": "导出接口-发起导出请求",
+      "url": "/api/admin/abnormalDeviceRecord/export",
+      "method": "GET",
+      "params": {"is_export": 1, "page": 1, "page_rows": 20},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.download_log_id": {"not_empty": true}
+        }
+      },
+      "extract": {
+        "export_download_log_id": "$.data.download_log_id"
+      },
+      "coverage": ["C-016"]
+    },
+    {
+      "id": "T-29",
+      "name": "导出接口-验证文件生成(异步轮询)",
+      "url": "/api/admin/download/getDownloadFileList",
+      "method": "GET",
+      "params": {"id": "${export_download_log_id}"},
+      "retry": {"max": 10, "interval": 3},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list[0].status": {"eq": 2},
+          "$.data.list[0].file_url": {"not_empty": true},
+          "$.data.list[0].file_type": {"eq": "xlsx"},
+          "$.data.list[0].file_size": {"gt": 0}
+        }
+      },
+      "depends_on": ["T-28"],
+      "coverage": ["C-016"]
+    },
+    {
+      "id": "T-30",
+      "name": "导入-标准格式Excel成功导入+DB断言",
+      "url": "/api/admin/abnormalDeviceRecord/import",
+      "method": "POST",
+      "params": {"file": "@/GTest/fixtures/abnormal_device_import_valid.xlsx"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.success_count": {"gt": 0}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "导入数据写入r_abnormal_device_record",
+          "query": "SELECT COUNT(*) as cnt FROM r_abnormal_device_record WHERE remark='GTest导入测试' AND is_delete=0",
+          "assert": {
+            "rowcount": {"gte": 1},
+            "fields": {"cnt": {"gt": 0}}
+          }
+        }
+      ],
+      "coverage": ["C-014"]
+    },
+    {
+      "id": "T-31",
+      "name": "导入-一票否决制(料号不存在)",
+      "url": "/api/admin/abnormalDeviceRecord/import",
+      "method": "POST",
+      "params": {"file": "@/GTest/fixtures/abnormal_device_import_invalid_material.xlsx"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"ne": 200},
+          "$.msg": {"contains": "不存在"}
+        }
+      },
+      "tags": ["negative"],
+      "coverage": ["C-015"]
+    },
+    {
+      "id": "T-32",
+      "name": "导入-一票否决制(必填字段为空)",
+      "url": "/api/admin/abnormalDeviceRecord/import",
+      "method": "POST",
+      "params": {"file": "@/GTest/fixtures/abnormal_device_import_missing_required.xlsx"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"ne": 200},
+          "$.msg": {"contains": "<br>"}
+        }
+      },
+      "tags": ["negative"],
+      "coverage": ["C-015"]
+    },
+    {
+      "id": "T-33",
+      "name": "创建留痕验证-新增记录后edit_history含action_type=create",
+      "url": "/api/admin/abnormalDeviceRecord/save-normal",
+      "method": "POST",
+      "params": {
+        "feedback_time": "2026-08-05 16:00",
+        "material_id": 1,
+        "defect_qty": 1,
+        "info_source": "创建留痕测试",
+        "defect_type": 3,
+        "is_recurring": 1,
+        "feedback_dept": "留痕测试员",
+        "defect_desc": "验证创建留痕"
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.id": {"type": "int"}
+        }
+      },
+      "extract": {
+        "log_test_record_id": "$.data.id"
+      }
+    },
+    {
+      "id": "T-34",
+      "name": "创建留痕验证-查询详情确认edit_history含create记录",
+      "url": "/api/admin/abnormalDeviceRecord/detail",
+      "method": "GET",
+      "params": {"id": "${log_test_record_id}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.edit_history": {"not_empty": true},
+          "$.data.edit_history[*].action_type": {"contains": "create"}
+        }
+      },
+      "depends_on": ["T-33"],
+      "db_assert": [
+        {
+          "name": "r_abnormal_device_edit_log表有create记录",
+          "query": "SELECT COUNT(*) as cnt FROM r_abnormal_device_edit_log WHERE record_id=${log_test_record_id} AND action_type='create'",
+          "assert": {
+            "rowcount": {"gte": 1},
+            "fields": {"cnt": {"gt": 0}}
+          }
+        }
+      ],
+      "coverage": ["C-017", "C-018", "C-019"]
+    },
+    {
+      "id": "T-35",
+      "name": "清理-T-33创建的测试数据",
+      "url": "/api/admin/abnormalDeviceRecord/delete",
+      "method": "POST",
+      "params": {"id": "${log_test_record_id}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["T-34"],
+      "coverage": ["C-013"]
+    },
+    {
+      "id": "T-36",
+      "name": "清理-T-18创建的白名单测试数据",
+      "url": "/api/admin/abnormalDeviceRecord/delete",
+      "method": "POST",
+      "params": {"id": "${whitelist_record_id}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "coverage": ["C-013"]
+    },
+    {
+      "id": "T-37",
+      "name": "料号远程搜索-复用通用接口material-select",
+      "url": "/api/admin/common/material-select",
+      "method": "GET",
+      "params": {"search": "NC", "page": 1, "page_rows": 10},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "coverage": ["C-009", "C-010", "C-021"]
+    },
+    {
+      "id": "T-38",
+      "name": "DB断言-权限组表新增了设备异常登记按钮权限",
+      "url": "/api/admin/abnormalDeviceRecord/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 1},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "r_rbac_permission_group有设备异常登记页面权限",
+          "query": "SELECT COUNT(*) as cnt FROM r_rbac_permission_group WHERE behavior='page' AND path LIKE '%abnormalDeviceRecord%' AND is_delete=0",
+          "assert": {
+            "rowcount": {"gte": 1},
+            "fields": {"cnt": {"gt": 0}}
+          }
+        },
+        {
+          "name": "r_rbac_permission_group有修改按钮权限(behavior=edit)",
+          "query": "SELECT COUNT(*) as cnt FROM r_rbac_permission_group WHERE behavior='edit' AND path LIKE '%abnormalDeviceRecord%' AND is_delete=0",
+          "assert": {
+            "rowcount": {"gte": 1},
+            "fields": {"cnt": {"gt": 0}}
+          }
+        },
+        {
+          "name": "r_rbac_permission_group有异常判定按钮权限(behavior=other)",
+          "query": "SELECT COUNT(*) as cnt FROM r_rbac_permission_group WHERE behavior='other' AND path LIKE '%abnormalDeviceRecord%' AND is_delete=0",
+          "assert": {
+            "rowcount": {"gte": 1},
+            "fields": {"cnt": {"gt": 0}}
+          }
+        }
+      ],
+      "coverage": ["C-023"]
+    }
+  ]
+}
