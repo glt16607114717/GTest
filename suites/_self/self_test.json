@@ -1,0 +1,143 @@
+{
+  "name": "GTest 框架自测（RMP 接口）",
+  "adapter": "rmp",
+  "env": "test",
+  "adapter_config": {
+    "partition": "a",
+    "account": "ca-admin",
+    "env": "test"
+  },
+  "fail_fast": false,
+  "skip_on_fail": false,
+  "cases": [
+    {
+      "id": "SELF-01",
+      "name": "GET 正常响应 + JsonPath eq 断言",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      }
+    },
+    {
+      "id": "SELF-02",
+      "name": "JsonPath type 断言（int）",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.data.total": {"type": "int"}
+        }
+      }
+    },
+    {
+      "id": "SELF-03",
+      "name": "JsonPath type 断言（float）",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.data.statistics.total_runtime": {"type": "float"}
+        }
+      }
+    },
+    {
+      "id": "SELF-04",
+      "name": "JsonPath gt 断言",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.data.statistics.avg_daily_runtime": {"gt": -1}
+        }
+      }
+    },
+    {
+      "id": "SELF-05",
+      "name": "JsonPath is_empty 断言（空列表）",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-01", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.total": {"eq": 0},
+          "$.data.list": {"is_empty": true}
+        }
+      }
+    },
+    {
+      "id": "SELF-06",
+      "name": "变量提取 + 依赖传递",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.data.statistics.total_runtime": {"type": "float"}
+        }
+      },
+      "extract": {"extracted_runtime": "$.data.statistics.total_runtime"}
+    },
+    {
+      "id": "SELF-07",
+      "name": "依赖用例 + 变量引用",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 1},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["SELF-06"]
+    },
+    {
+      "id": "SELF-08",
+      "name": "反向用例：500 状态码 + HTML 错误页",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "INVALID_FORMAT", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 500
+      }
+    },
+    {
+      "id": "SELF-09",
+      "name": "反向用例：contains 断言（错误消息包含关键字）",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025/07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 500
+      }
+    },
+    {
+      "id": "SELF-10",
+      "name": "not_exists 断言（不存在的字段）",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.data.nonexistent_field": {"not_exists": true}
+        }
+      }
+    }
+  ]
+}

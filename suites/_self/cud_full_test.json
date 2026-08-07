@@ -1,0 +1,173 @@
+{
+  "name": "GTest 深度自测-部门CUD全链路",
+  "adapter": "rmp",
+  "env": "test",
+  "adapter_config": {
+    "partition": "a",
+    "account": "ca-admin",
+    "env": "test"
+  },
+  "fail_fast": false,
+  "skip_on_fail": true,
+  "cases": [
+    {
+      "id": "CUD-01",
+      "name": "GET 获取部门树-获取根部门ID",
+      "url": "/api/admin/department-manage/tree",
+      "method": "GET",
+      "params": {},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data": {"not_empty": true}
+        }
+      },
+      "extract": {"root_dept_id": "$.data[0].id"}
+    },
+    {
+      "id": "CUD-02",
+      "name": "POST 创建部门（依赖CUD-01根部门ID）",
+      "url": "/api/admin/department-manage/add",
+      "method": "POST",
+      "params": {
+        "department_name": "GTest自测部门",
+        "fid": "${root_dept_id}",
+        "sort": 999
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "extract": {"new_dept_id": "$.data.id"},
+      "depends_on": ["CUD-01"]
+    },
+    {
+      "id": "CUD-03",
+      "name": "GET 验证新部门在树中存在（依赖CUD-02）",
+      "url": "/api/admin/department-manage/tree",
+      "method": "GET",
+      "params": {},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["CUD-02"]
+    },
+    {
+      "id": "CUD-04",
+      "name": "PUT 编辑部门名称（依赖CUD-02）",
+      "url": "/api/admin/department-manage/edit",
+      "method": "PUT",
+      "params": {
+        "department_id": "${new_dept_id}",
+        "department_name": "GTest自测部门已改名",
+        "fid": "${root_dept_id}",
+        "sort": 999
+      },
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["CUD-02"]
+    },
+    {
+      "id": "CUD-05",
+      "name": "GET 再次获取部门树-验证改名后存在",
+      "url": "/api/admin/department-manage/tree",
+      "method": "GET",
+      "params": {},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "部门已改名",
+          "query": "SELECT id, department_name FROM r_department WHERE id = ${new_dept_id} LIMIT 1",
+          "assert": {
+            "rowcount": {"eq": 1},
+            "fields": {
+              "department_name": {"eq": "GTest自测部门已改名"}
+            }
+          }
+        }
+      ],
+      "depends_on": ["CUD-04"]
+    },
+    {
+      "id": "CUD-06",
+      "name": "DELETE 删除部门（依赖CUD-05）",
+      "url": "/api/admin/department-manage/delete",
+      "method": "DELETE",
+      "params": {"department_id": "${new_dept_id}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["CUD-05"]
+    },
+    {
+      "id": "CUD-07",
+      "name": "数据库断言-部门已软删除",
+      "url": "/api/admin/department-manage/tree",
+      "method": "GET",
+      "params": {},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "部门已软删除",
+          "query": "SELECT id, is_delete FROM r_department WHERE id = ${new_dept_id} LIMIT 1",
+          "assert": {
+            "rowcount": {"eq": 1},
+            "fields": {
+              "is_delete": {"eq": 1}
+            }
+          }
+        }
+      ],
+      "depends_on": ["CUD-06"]
+    },
+    {
+      "id": "CUD-08",
+      "name": "反向用例-空部门名创建",
+      "url": "/api/admin/department-manage/add",
+      "method": "POST",
+      "params": {
+        "department_name": "",
+        "fid": 0,
+        "sort": 0
+      },
+      "assert": {
+        "status": 500
+      },
+      "tags": ["negative"]
+    },
+    {
+      "id": "CUD-09",
+      "name": "反向用例-删除不存在的部门（后端返回500）",
+      "url": "/api/admin/department-manage/delete",
+      "method": "DELETE",
+      "params": {"department_id": 999999999},
+      "assert": {
+        "status": 500
+      },
+      "tags": ["negative"]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "name": "GTest 夹具系统自测",
+  "adapter": "rmp",
+  "env": "test",
+  "adapter_config": {
+    "partition": "a",
+    "account": "ca-admin",
+    "env": "test"
+  },
+  "fail_fast": false,
+  "skip_on_fail": false,
+  "cases": [
+    {
+      "id": "FX-01",
+      "name": "customer 夹具-创建后验证存在",
+      "url": "/api/admin/customer-manage/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 5, "keyword": "${customer_name}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"not_empty": true}
+        }
+      },
+      "fixtures": ["customer"],
+      "extract": {"customer_name": "${customer_name}"}
+    },
+    {
+      "id": "FX-02",
+      "name": "dept 夹具-创建后验证存在",
+      "url": "/api/admin/department-manage/tree",
+      "method": "GET",
+      "params": {},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data": {"not_empty": true}
+        }
+      },
+      "fixtures": ["dept"]
+    },
+    {
+      "id": "FX-03",
+      "name": "work_station 夹具-创建后验证",
+      "url": "/api/admin/work-station/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "fixtures": ["work_station"]
+    },
+    {
+      "id": "FX-04",
+      "name": "多夹具同时创建-customer + dept",
+      "url": "/api/admin/department-manage/tree",
+      "method": "GET",
+      "params": {},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "fixtures": ["customer", "dept"]
+    },
+    {
+      "id": "FX-05",
+      "name": "夹具清理验证-delete 后数据库不存在",
+      "url": "/api/admin/customer-manage/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 5, "keyword": "GTest夹具"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "夹具客户已被清理",
+          "query": "SELECT id FROM r_customer WHERE customer_name LIKE 'GTest夹具%' AND is_delete = 1 LIMIT 1",
+          "assert": {
+            "rowcount": {"gte": 1}
+          }
+        }
+      ],
+      "tags": ["cleanup"]
+    }
+  ]
+}

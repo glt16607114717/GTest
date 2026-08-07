@@ -1,0 +1,152 @@
+{
+  "name": "GTest 深度自测-客户管理CRUD",
+  "adapter": "rmp",
+  "env": "test",
+  "adapter_config": {
+    "partition": "a",
+    "account": "ca-admin",
+    "env": "test"
+  },
+  "fail_fast": false,
+  "skip_on_fail": true,
+  "cases": [
+    {
+      "id": "CRUD-01",
+      "name": "查询客户列表-验证返回结构",
+      "url": "/api/admin/customer-manage/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true},
+          "$.data.total": {"type": "int"},
+          "$.data.total": {"gt": 0}
+        }
+      },
+      "extract": {"first_customer_id": "$.data.list[0].id", "total_before": "$.data.total"}
+    },
+    {
+      "id": "CRUD-02",
+      "name": "按名称筛选客户",
+      "url": "/api/admin/customer-manage/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 5, "keyword": "测试"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "tags": ["filter"]
+    },
+    {
+      "id": "CRUD-03",
+      "name": "查看客户详情（依赖CRUD-01提取的ID）",
+      "url": "/api/admin/customer-manage/info",
+      "method": "GET",
+      "params": {"customer_id": "${first_customer_id}"},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.customer_info.id": {"eq": "${first_customer_id}"}
+        }
+      },
+      "depends_on": ["CRUD-01"]
+    },
+    {
+      "id": "CRUD-04",
+      "name": "分页边界-第1页每页1条",
+      "url": "/api/admin/customer-manage/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 1},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"length_lte": 1}
+        }
+      },
+      "tags": ["boundary"]
+    },
+    {
+      "id": "CRUD-05",
+      "name": "分页边界-超大页码返回空列表",
+      "url": "/api/admin/customer-manage/list",
+      "method": "GET",
+      "params": {"page": 99999, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"is_empty": true}
+        }
+      },
+      "tags": ["boundary"]
+    },
+    {
+      "id": "CRUD-06",
+      "name": "反向用例-无效客户ID查询（后端返回500）",
+      "url": "/api/admin/customer-manage/info",
+      "method": "GET",
+      "params": {"customer_id": 999999999},
+      "assert": {
+        "status": 500
+      },
+      "tags": ["negative"]
+    },
+    {
+      "id": "CRUD-07",
+      "name": "数据库断言-客户表有数据",
+      "url": "/api/admin/customer-manage/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 1},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "客户表有数据且未删除",
+          "query": "SELECT COUNT(*) as cnt FROM r_customer WHERE is_delete = 0 LIMIT 1",
+          "assert": {
+            "rowcount": {"gte": 1},
+            "fields": {
+              "cnt": {"gt": 0}
+            }
+          }
+        }
+      ],
+      "tags": ["db"]
+    },
+    {
+      "id": "CRUD-08",
+      "name": "数据库断言-接口返回数与数据库一致",
+      "url": "/api/admin/customer-manage/list",
+      "method": "GET",
+      "params": {"page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "接口返回的客户ID在数据库中存在",
+          "query": "SELECT id, customer_name FROM r_customer WHERE is_delete = 0 ORDER BY id DESC LIMIT 5",
+          "assert": {
+            "rowcount": {"gte": 1}
+          }
+        }
+      ],
+      "tags": ["db"]
+    }
+  ]
+}

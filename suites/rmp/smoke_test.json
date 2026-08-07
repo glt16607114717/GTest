@@ -1,0 +1,121 @@
+{
+  "name": "RMP 接口冒烟测试",
+  "adapter": "rmp",
+  "env": "test",
+  "adapter_config": {
+    "partition": "a",
+    "account": "ca-admin",
+    "env": "test"
+  },
+  "fail_fast": false,
+  "skip_on_fail": true,
+  "cases": [
+    {
+      "id": "S01",
+      "name": "报表列表-正常查询-2025年7月",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.list": {"exists": true},
+          "$.data.total": {"type": "int"}
+        }
+      },
+      "extract": {"first_customer_no": "$.data.list[0].customer_no"},
+      "coverage": ["IC-001"],
+      "tags": ["smoke", "list"]
+    },
+    {
+      "id": "S02",
+      "name": "报表列表-按客户筛选",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "customer_id": 214, "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "depends_on": ["S01"],
+      "coverage": ["IC-002"],
+      "tags": ["smoke", "filter"]
+    },
+    {
+      "id": "S03",
+      "name": "报表列表-无数据月份",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-01", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.total": {"eq": 0},
+          "$.data.list": {"is_empty": true}
+        }
+      },
+      "coverage": ["IC-003"],
+      "tags": ["boundary"]
+    },
+    {
+      "id": "S04",
+      "name": "报表列表-非法year_month格式（反向用例）",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025/07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 500
+      },
+      "coverage": ["IC-004"],
+      "tags": ["negative"]
+    },
+    {
+      "id": "S05",
+      "name": "报表列表-统计摘要字段存在且正确",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200},
+          "$.data.statistics.total_runtime": {"type": "float"},
+          "$.data.statistics.avg_daily_runtime": {"gt": -1}
+        }
+      },
+      "coverage": ["IC-005"],
+      "tags": ["smoke", "statistics"]
+    },
+    {
+      "id": "S06",
+      "name": "数据库断言-管理员账号存在",
+      "url": "/api/admin/charts/robot-runtime-summary",
+      "method": "GET",
+      "params": {"year_month": "2025-07", "page": 1, "page_rows": 5},
+      "assert": {
+        "status": 200,
+        "jsonpath": {
+          "$.code": {"eq": 200}
+        }
+      },
+      "db_assert": [
+        {
+          "name": "管理员用户 id=2 存在且未删除",
+          "query": "SELECT id, nickname, is_delete FROM r_user WHERE id = 2 LIMIT 1",
+          "assert": {
+            "rowcount": {"gte": 1},
+            "fields": {
+              "is_delete": {"eq": 0}
+            }
+          }
+        }
+      ],
+      "coverage": ["IC-006"],
+      "tags": ["db", "smoke"]
+    }
+  ]
+}

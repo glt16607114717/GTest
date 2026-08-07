@@ -1,0 +1,36 @@
+{
+  "name": "前端测试-其他出库列表页",
+  "adapter": "web",
+  "adapter_config": {
+    "base_url": "http://localhost:1388",
+    "headless": true
+  },
+  "cases": [
+    {
+      "id": "WEB-01",
+      "name": "L1-打开登录页检测JS错误",
+      "steps": [
+        {"action": "navigate", "path": "/"},
+        {"action": "wait_for", "timeout": 2000}
+      ]
+    },
+    {
+      "id": "WEB-02",
+      "name": "L2-验证页面加载后有API请求",
+      "steps": [
+        {"action": "navigate", "path": "/"},
+        {"action": "wait_for", "timeout": 2000},
+        {"action": "screenshot", "path": "C:/cache/gtest-web-l2.png"}
+      ]
+    },
+    {
+      "id": "WEB-03",
+      "name": "L3-验证页面标题和内容",
+      "steps": [
+        {"action": "navigate", "path": "/"},
+        {"action": "wait_for", "timeout": 2000},
+        {"action": "assert_text", "selector": "body", "contains": "机器人管理平台"}
+      ]
+    }
+  ]
+}

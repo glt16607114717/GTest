@@ -1,0 +1,93 @@
+# gtest 全局配置文件
+# 所有环境、分区、密码、适配器配置集中管理
+# 优先级：CLI 参数 > 套件 adapter_config > 本文件 > 默认值
+
+# ━━━ 默认适配器配置 ━━━
+adapters:
+  rmp:
+    # 分区 → base_url 映射
+    partitions:
+      main: "http://rmp-api.me/admin.php"
+      a:    "http://rmp-api-a.me/admin.php"
+      b:    "http://rmp-api-b.me/admin.php"
+      c:    "http://rmp-api-c.me/admin.php"
+      d:    "http://rmp-api-d.me/admin.php"
+    # 环境 → 密码映射（从 .env 数据库指向推导）
+    env_passwords:
+      dev:  "123456"
+      test: "***REMOVED***"
+      gray: "***REMOVED***"
+      prod: "***REMOVED***"
+    # 默认账号
+    default_account: "ca-admin"
+    # 请求超时（秒）
+    timeout: 120
+    # 登录后自动重试请求次数（处理 token 刷新）
+    retry_on_401: 1
+
+  aios:
+    base_url: "http://8.163.127.182:18731"
+    default_account: "桂良涛"
+    default_password: "***REMOVED***"
+    timeout: 120
+
+# ━━━ 数据工厂配置 ━━━
+fixtures:
+  rmp:
+    customer:
+      # 创建客户的默认配置
+      default_company_id: 0
+      name_prefix: "gtest"
+      phone_random: true
+      # 客户名唯一性：追加时间戳防冲突
+      unique_suffix: true
+    # 更多工厂配置后续按需添加
+    # robot:
+    #   default_company_id: 0
+    # dept:
+    #   ...
+
+# ━━━ 执行策略 ━━━
+execution:
+  # 无依赖用例的并发数（0 = 不并发）
+  parallel: 0
+  # 用例失败重试次数
+  retry: 0
+  # 重试间隔（秒）
+  retry_interval: 1
+  # 首个失败即停止
+  fail_fast: false
+  # 前置失败则跳过依赖
+  skip_on_fail: true
+
+# ━━━ 报告配置 ━━━
+report:
+  # 报告输出目录（None = 项目根下 reports/）
+  output_dir: null
+  # 保留最近 N 份报告
+  keep_last: 20
+  # 报告格式
+  formats: ["json", "markdown"]
+  # 是否同步到 RMP-docs（需配置路径）
+  sync_to_rm_docs: false
+  rmp_docs_report_dir: "D:/workspace/RMP-docs/self-test-report"
+
+# ━━━ 数据库断言配置 ━━━
+database:
+  # 数据库连接由 mysql 技能管理，这里只记录映射关系
+  # 环境名 → 数据库名
+  env_db_map:
+    dev:  "dev_nndrobot"
+    test: "nnd_***REMOVED***"
+    gray: "nnd_robot_gray"
+    prod: "nnd_robot_prod"
+  # 默认连接超时
+  timeout: 10
+
+# ━━━ 日志配置 ━━━
+logging:
+  level: "INFO"       # DEBUG / INFO / WARNING / ERROR
+  format: "%(asctime)s [%(levelname)s] %(message)s"
+  datefmt: "%H:%M:%S"
+  # 日志文件（null = 不写文件，只输出到终端）
+  file: null

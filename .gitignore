@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+logs/
+
+# 报告（每次运行产生，不入库）
+reports/
+
+# 敏感配置（账号密码，不入库）
+# 注意：test_accounts.json 含测试账号密码，暂不入库
+config/test_accounts.json
+
+# 临时文件
+*.tmp
+*.bak
