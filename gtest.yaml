@@ -12,12 +12,8 @@ adapters:
       b:    "http://rmp-api-b.me/admin.php"
       c:    "http://rmp-api-c.me/admin.php"
       d:    "http://rmp-api-d.me/admin.php"
-    # 环境 → 密码映射（从 .env 数据库指向推导）
-    env_passwords:
-      dev:  "123456"
-      test: "***REMOVED***"
-      gray: "***REMOVED***"
-      prod: "***REMOVED***"
+    # 环境 → 密码：已外移到 .env（GTEST_RMP_PASSWORD_DEV/TEST/GRAY/PROD）
+    # 模板见 .env.example，严禁在代码/配置中写真实密码
     # 默认账号
     default_account: "ca-admin"
     # 请求超时（秒）
@@ -26,9 +22,8 @@ adapters:
     retry_on_401: 1
 
   aios:
-    base_url: "http://8.163.127.182:18731"
-    default_account: "桂良涛"
-    default_password: "***REMOVED***"
+    # 连接三要素已外移到 .env（GTEST_AIOS_BASE_URL/ACCOUNT/PASSWORD）
+    # 模板见 .env.example，严禁在代码/配置中写真实值
     timeout: 120
 
 # ━━━ 数据工厂配置 ━━━
@@ -78,7 +73,7 @@ database:
   # 环境名 → 数据库名
   env_db_map:
     dev:  "dev_nndrobot"
-    test: "nnd_***REMOVED***"
+    test: "nnd_robot_test"
     gray: "nnd_robot_gray"
     prod: "nnd_robot_prod"
   # 默认连接超时

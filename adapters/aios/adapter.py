@@ -9,6 +9,7 @@ import requests
 
 from adapters.base import BaseAdapter, Session, FixtureRecord
 from core.http_utils import parse_response
+from core.env import load_env, env_or_none
 
 logger = logging.getLogger("gtest.aios")
 
@@ -20,12 +21,35 @@ class AiosAdapter(BaseAdapter):
 
     def __init__(self, config: dict):
         super().__init__(config)
-        self.base_url = config.get("base_url", "http://8.163.127.182:18731")
-        self.username = config.get("account", "桂良涛")
-        self.password = config.get("password", "***REMOVED***")
+        load_env()
+
+        # 连接三要素一律外部配置：套件 adapter_config > 环境变量 > 报错
+        self.base_url = (
+            config.get("base_url")
+            or env_or_none("GTEST_AIOS_BASE_URL")
+            or self._missing("base_url", "GTEST_AIOS_BASE_URL")
+        )
+        self.username = (
+            config.get("account")
+            or env_or_none("GTEST_AIOS_ACCOUNT")
+            or self._missing("account", "GTEST_AIOS_ACCOUNT")
+        )
+        self.password = (
+            config.get("password")
+            or env_or_none("GTEST_AIOS_PASSWORD")
+            or self._missing("password", "GTEST_AIOS_PASSWORD")
+        )
 
         self._http = requests.Session()
         self._http.verify = False
+
+    @staticmethod
+    def _missing(field: str, env_key: str) -> str:
+        """必填项缺失时立即报错（不做静默兜底）"""
+        raise RuntimeError(
+            f"AI-OS {field} 未配置：请在 .env 或系统环境变量中设置 {env_key}"
+            f"（模板见 .env.example），或在套件 adapter_config 中显式传 {field}"
+        )
 
     def login(self) -> Session:
         """AI-OS 登录"""

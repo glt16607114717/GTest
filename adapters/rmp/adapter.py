@@ -15,6 +15,7 @@ from typing import Optional
 from adapters.base import BaseAdapter, Session, FixtureRecord
 from adapters.rmp.factories import FACTORIES
 from core.http_utils import parse_response
+from core.env import load_env, env_or_none
 
 logger = logging.getLogger("gtest.rmp")
 
@@ -28,12 +29,12 @@ PARTITION_URLS = {
     "d":    "http://rmp-api-d.me/admin.php",
 }
 
-# .env 数据库指向 → 密码
-DB_PASSWORDS = {
-    "dev":  "123456",
-    "test": "***REMOVED***",
-    "gray": "***REMOVED***",
-    "prod": "***REMOVED***",
+# 环境 → 密码环境变量名（值从 .env / 系统环境变量读，不入代码）
+RMP_PASSWORD_ENV_KEYS = {
+    "dev":  "GTEST_RMP_PASSWORD_DEV",
+    "test": "GTEST_RMP_PASSWORD_TEST",
+    "gray": "GTEST_RMP_PASSWORD_GRAY",
+    "prod": "GTEST_RMP_PASSWORD_PROD",
 }
 
 
@@ -44,6 +45,7 @@ class RmpAdapter(BaseAdapter):
 
     def __init__(self, config: dict):
         super().__init__(config)
+        load_env()
 
         # 如果未显式指定 base_url，则按分区推导
         partition = config.get("partition", "a")
@@ -51,7 +53,11 @@ class RmpAdapter(BaseAdapter):
 
         self.default_account = config.get("account", "ca-admin")
         self.env = config.get("env", "dev")
-        self.default_password = config.get("password") or DB_PASSWORDS.get(self.env, "123456")
+        self.default_password = (
+            config.get("password")
+            or env_or_none(RMP_PASSWORD_ENV_KEYS.get(self.env, ""), "GTEST_RMP_PASSWORD")
+            or self._fail_fast_missing_password()
+        )
 
         # 账号级密码映射（account → password），优先级高于环境级密码
         self.account_passwords: dict[str, str] = config.get("accounts", {})
@@ -69,6 +75,15 @@ class RmpAdapter(BaseAdapter):
     # ──────────────────────────────────────────────
     # 内置测试账号自动加载
     # ──────────────────────────────────────────────
+
+    def _fail_fast_missing_password(self) -> str:
+        """密码未配置时立即报错（绝不静默兜底错误密码）"""
+        env_key = RMP_PASSWORD_ENV_KEYS.get(self.env, "GTEST_RMP_PASSWORD")
+        raise RuntimeError(
+            f"RMP 环境 '{self.env}' 密码未配置："
+            f"请在 .env 或系统环境变量中设置 {env_key}（模板见 .env.example），"
+            f"或在套件 adapter_config 中显式传 password"
+        )
 
     def _load_builtin_accounts(self):
         """从 config/test_accounts.json 加载内置测试账号密码。

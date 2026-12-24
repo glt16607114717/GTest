@@ -61,6 +61,14 @@ class DbAssertionResult:
 _CONNECTIONS: dict[str, mysql.connector.MySQLConnection] = {}
 
 
+def _missing_db(field: str, env_key: str) -> str:
+    """数据库必填项缺失时立即报错（不做静默兜底）"""
+    raise RuntimeError(
+        f"数据库 {field} 未配置：请在 .env 或系统环境变量中设置 {env_key}"
+        f"（模板见 .env.example），或在 gtest.yaml database 段配置"
+    )
+
+
 def get_connection(db_config_key: str = "default") -> mysql.connector.MySQLConnection:
     """
     获取数据库连接。
@@ -76,14 +84,17 @@ def get_connection(db_config_key: str = "default") -> mysql.connector.MySQLConne
         except Exception:
             del _CONNECTIONS[db_config_key]
 
-    # 从环境变量构建连接参数
+    # 连接参数：环境变量 > gtest.yaml database 段 > 报错
+    # 凭据一律不入代码（.env 模板见 .env.example）
     import os
+    from core.env import load_env
+    load_env()
     db_params = {
-        "host": os.environ.get("GTEST_DB_HOST", config.get("database", "host", default="gz-cdb-morch28x.sql.tencentcdb.com")),
-        "port": int(os.environ.get("GTEST_DB_PORT", config.get("database", "port", default=28833))),
-        "user": os.environ.get("GTEST_DB_USER", config.get("database", "user", default="***REMOVED***")),
-        "password": os.environ.get("GTEST_DB_PASSWORD", config.get("database", "password", default="***REMOVED***")),
-        "database": os.environ.get("GTEST_DB_NAME", config.get("database", "name", default="nnd_***REMOVED***")),
+        "host": os.environ.get("GTEST_DB_HOST") or config.get("database", "host") or _missing_db("host", "GTEST_DB_HOST"),
+        "port": int(os.environ.get("GTEST_DB_PORT") or config.get("database", "port") or 3306),
+        "user": os.environ.get("GTEST_DB_USER") or config.get("database", "user") or _missing_db("user", "GTEST_DB_USER"),
+        "password": os.environ.get("GTEST_DB_PASSWORD") or config.get("database", "password") or _missing_db("password", "GTEST_DB_PASSWORD"),
+        "database": os.environ.get("GTEST_DB_NAME") or config.get("database", "name") or _missing_db("database", "GTEST_DB_NAME"),
         "charset": "utf8mb4",
         "connect_timeout": config.get("database", "timeout", default=10),
     }

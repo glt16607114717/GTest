@@ -29,6 +29,9 @@ reports/
 # 注意：test_accounts.json 含测试账号密码，暂不入库
 config/test_accounts.json
 
+# 环境变量（真实凭据，严禁入库）
+.env
+
 # 临时文件
 *.tmp
 *.bak
