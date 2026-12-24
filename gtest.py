@@ -17,6 +17,13 @@ import json
 import logging
 import argparse
 
+# Windows GBK 控制台兜底：emoji 输出会炸 UnicodeEncodeError（报告落盘前崩掉），
+# 强制 stdout/stderr 走 UTF-8（errors=replace 保证永不崩）
+if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if sys.stderr and hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 # 把 gtest 根目录加入 sys.path，保证 import 正常
 ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
@@ -55,6 +62,8 @@ def _register_adapters():
         register_adapter("http", HttpAdapter)
     except ImportError as e:
         logging.debug(f"HTTP 适配器未加载: {e}")
+    # 注意：electron 适配器不走 register_adapter（无 get_session 契约），
+    # 走专用子命令 gtest.py electron（cmd_electron 直连，见下）
 
 
 def cmd_run(args):
@@ -267,6 +276,92 @@ def cmd_web(args):
         sys.exit(1)
 
 
+def cmd_electron(args):
+    """桌面应用测试（Playwright Electron，GCode 专用起点）"""
+    _setup_logging(args.verbose)
+    elog = logging.getLogger("gtest.electron")
+
+    from adapters.electron.adapter import ElectronAdapter
+
+    suite = Suite.from_file(args.suite)
+    adapter = ElectronAdapter(suite.adapter_config or {})
+    elog.info(f"桌面测试: {suite.name} ({len(suite.cases)} 用例)")
+
+    # 启动被测应用（失败直接报错，不静默）
+    adapter.setup()
+    results = []
+    try:
+        for case in suite.cases:
+            elog.info(f"  ▶️ {case.id} — {case.name}")
+            try:
+                step_result = adapter.execute_case(case._raw)
+                result = CaseResult(
+                    case_id=case.id,
+                    name=case.name,
+                    passed=step_result.passed,
+                    duration_ms=step_result.duration_ms,
+                    status_code=0,
+                    assertions=[],
+                    error=step_result.error,
+                )
+                if not step_result.passed and step_result.screenshot_path:
+                    result.raw_result = step_result
+                if not step_result.passed:
+                    suite.mark_failed(case.id)
+            except Exception as exc:
+                result = CaseResult(
+                    case_id=case.id,
+                    name=case.name,
+                    passed=False,
+                    error=str(exc),
+                )
+                suite.mark_failed(case.id)
+
+            results.append(result)
+            icon = "✅" if result.passed else "❌"
+            elog.info(f"  {icon} {case.id} — {result.passed} ({result.duration_ms:.0f}ms)")
+    finally:
+        adapter.teardown()
+
+    # 生成报告（复用 web 的报告体系）
+    suite.results = results
+    summary = suite.summary()
+    reporter = Reporter(args.output or "")
+    json_path, md_path = reporter.generate(suite)
+
+    elog.info(
+        f"执行完成: {summary['passed']}/{summary['total']} 通过, "
+        f"{summary['failed']} 失败"
+    )
+    print(f"\n📄 JSON: {json_path}")
+    print(f"📄 Markdown: {md_path}")
+
+    # 结构化输出（与 cmd_web 同构，供 Agent 解析）
+    failures = []
+    for r in results:
+        if r.passed or r.skipped:
+            continue
+        failure = {"id": r.case_id, "name": r.name, "error": (r.error or "")[:200]}
+        raw = getattr(r, "raw_result", None)
+        if raw and getattr(raw, "screenshot_path", None):
+            failure["screenshot"] = raw.screenshot_path
+        failures.append(failure)
+
+    electron_output = {
+        "exit_code": 1 if summary["failed"] > 0 else 0,
+        "passed": summary["passed"],
+        "failed": summary["failed"],
+        "skipped": summary.get("skipped", 0),
+        "total": summary["total"],
+        "failures": failures,
+        "report_path": md_path,
+    }
+    print("\n" + json.dumps(electron_output, ensure_ascii=False))
+
+    if summary["failed"] > 0:
+        sys.exit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="gtest",
@@ -304,6 +399,13 @@ def main():
     p_web.add_argument("--verbose", "-v", action="store_true", help="详细日志")
     p_web.add_argument("--output", "-o", help="报告输出目录")
     p_web.set_defaults(func=cmd_web)
+
+    # electron — 桌面应用测试
+    p_el = sub.add_parser("electron", help="桌面应用 Electron 测试（Playwright）")
+    p_el.add_argument("suite", help="桌面测试套件 JSON 文件路径")
+    p_el.add_argument("--verbose", "-v", action="store_true", help="详细日志")
+    p_el.add_argument("--output", "-o", help="报告输出目录")
+    p_el.set_defaults(func=cmd_electron)
 
     args = parser.parse_args()
     args.func(args)

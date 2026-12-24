@@ -65,6 +65,7 @@ class TestCase:
             "tags", "description",
             "retry",          # 异步等待重试（如导出轮询）
             "skip",           # 是否跳过该用例
+            "steps",          # 前端/桌面多步用例（web/electron 适配器，PageStepMixin.execute_case 读 _raw.steps）
         }
 
         # 断言可以写成两种格式，统一映射

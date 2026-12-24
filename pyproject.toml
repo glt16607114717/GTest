@@ -10,7 +10,7 @@ readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [
-    {name = "桂良涛", email = "guiliangtao@nndrobot.com"},
+    {name = "桂良涛", email = "glt.private@gmail.com"},
 ]
 keywords = ["testing", "framework", "api-test", "assertion", "rmp"]
 classifiers = [
